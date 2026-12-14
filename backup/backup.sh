@@ -8,6 +8,7 @@
 # Переменные: PGHOST PGUSER PGDATABASE PGPASSWORD, BACKUP_DIR=/backups, BACKUP_TIME=HH:MM,
 # BACKUP_KEEP_DAYS=7, S3_BUCKET, S3_PREFIX, S3_ENDPOINT, S3_KEEP_DAYS=30, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
 set -euo pipefail
+umask 077
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 BACKUP_TIME="${BACKUP_TIME:-03:30}"
@@ -37,7 +38,7 @@ expired() {
     [ -z "$name" ] && continue
     d="$(file_date "$name")"
     [ -z "$d" ] && continue          # чужие файлы не трогаем
-    [[ "$d" < "$cutoff" ]] && echo "$name"
+    if [[ "$d" < "$cutoff" ]]; then echo "$name"; fi
   done
 }
 
@@ -48,7 +49,7 @@ run_backup() {
   tmp="$BACKUP_DIR/.$name.partial"
   log "dump -> $name"
   pg_dump --format=custom --compress=6 --no-owner --file="$tmp"
-  pg_restore --list "$tmp" >/dev/null   # файл читается — значит не битый
+  pg_restore --list "$tmp" >/dev/null   # проверяем оглавление архива
   mv "$tmp" "$BACKUP_DIR/$name"
   log "ok, $(du -h "$BACKUP_DIR/$name" | cut -f1)"
 
@@ -94,7 +95,7 @@ case "${1:-schedule}" in
       wait_s="$(seconds_until "$BACKUP_TIME")"
       log "следующий запуск через $((wait_s / 60)) мин"
       sleep "$wait_s" & wait $!
-      run_backup || log "ОШИБКА бэкапа, следующая попытка завтра"
+      bash "$0" now || log "ОШИБКА бэкапа, следующая попытка завтра"
       sleep 61 & wait $!   # не запуститься дважды в ту же минуту
     done
     ;;

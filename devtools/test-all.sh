@@ -30,6 +30,9 @@ run "ingest"                        bash -c 'cd ingest && node --test test/*.tes
 run "scenarios (движок)"            bash -c 'cd scenarios && node --test test/*.test.js'
 run "bridges (адаптеры, ядро)"      bash -c 'cd bridges && node --test test/*.test.js'
 run "web (MQTT-кодек, форматы)"     bash -c 'cd web && node --test test/*.test.js'
+if [ -d ../IotDevice ]; then
+  run "сверка SDK" bash devtools/check-sdk.sh
+fi
 run "sdk/node"                      bash -c 'cd sdk/node && node --test test/*.test.js'
 if [ -n "$PY" ]; then
   run "sdk/python"                  bash -c "cd sdk/python && $PY -m unittest discover -s tests"
@@ -42,8 +45,8 @@ else
   echo "sdk/arduino ... пропущено (нужны g++ и make)"; skipped+=("sdk/arduino")
 fi
 run "backup (ротация)"              bash backup/test.sh ${PG_TEST_URL:+"$PG_TEST_URL"}
-run "docker compose config"         docker compose --env-file .env.example --profile zigbee --profile esphome --profile generic config --quiet
-run "shell syntax"                  bash -c 'bash -n setup.sh && bash -n backup/backup.sh && bash -n backup/restore.sh'
+run "docker compose config"         docker compose --env-file .env.example --profile '*' config --quiet
+run "shell syntax"                  bash -c 'bash -n setup.sh && bash -n backup/backup.sh && bash -n backup/restore.sh && bash -n devtools/release-smoke.sh && bash -n devtools/check-sdk.sh'
 [ -z "${PG_TEST_URL:-}" ] && echo "(интеграция с PostgreSQL пропущена: задайте PG_TEST_URL)"
 [ -z "${PG_TS_URL:-}" ] && echo "(проверка на TimescaleDB пропущена: задайте PG_TS_URL)"
 

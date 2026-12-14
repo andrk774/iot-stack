@@ -11,6 +11,9 @@ check "keep 7 days" "$got" "iot-2026-10-10T0330.dump iot-2026-10-16T0330.dump "
 got="$(./backup.sh test-expired 30 2026-10-23 <<<"$names" | tr '\n' ' ')"
 check "keep 30 days" "$got" ""
 
+got="$(./backup.sh test-expired 7 2026-10-23 <<<"iot-2026-10-23T0330.dump")"
+check "only fresh backup" "$got" ""
+
 if [ -n "${1:-}" ]; then
   dir="$(mktemp -d)"
   touch "$dir/iot-2020-01-01T0330.dump" "$dir/keep-me.txt"
