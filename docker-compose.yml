@@ -24,7 +24,7 @@ x-bridge: &bridge
 
 services:
   postgres:
-    image: timescale/timescaledb:2.17.2-pg16
+    image: timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
     restart: unless-stopped
     logging: *logging
     environment:
@@ -85,7 +85,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -Y off -qO- http://127.0.0.1:8000/api/health >/dev/null || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -93,7 +93,7 @@ services:
     networks: [internal]
 
   emqx:
-    image: emqx/emqx:5.8.6
+    image: emqx/emqx:5.8.6@sha256:a1e3d10fa1dcc8c94325b815a93b5b5974253a97cb36470b44e47d5d3ef9cd13
     restart: unless-stopped
     logging: *logging
     environment:
@@ -168,7 +168,7 @@ services:
     networks: [internal]
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     logging: *logging
     # раз в 6 часов перечитываем сертификаты (после продления certbot)
@@ -190,7 +190,7 @@ services:
     networks: [internal]
 
   certbot:
-    image: certbot/certbot:v2.11.0
+    image: certbot/certbot:v2.11.0@sha256:ddf9e5d226a56e886986838fa0ebedc0237511c78664352e8d0f4346ee022cd8
     restart: unless-stopped
     logging: *logging
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]

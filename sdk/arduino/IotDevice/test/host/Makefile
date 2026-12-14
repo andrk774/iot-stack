@@ -5,10 +5,11 @@
 CXX      ?= g++
 CXXFLAGS ?= -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-parameter
 SRC      := ../../src
-PUBSUB   ?= build/pubsubclient
+PUBSUB_REV := 2d228f2f862a95846c65a8518c79f48dfc8f188c
+PUBSUB   ?= build/pubsubclient-$(PUBSUB_REV)
 BUILD    := build
 
-.PHONY: all test device compile compile8266 clean
+.PHONY: all test device compile compile8266 clean verify-pubsub
 all: test device compile compile8266
 
 test: $(BUILD)/protocol_test
@@ -19,7 +20,14 @@ $(BUILD)/protocol_test: protocol_test.cpp $(SRC)/IotProtocol.cpp $(SRC)/IotProto
 	$(CXX) $(CXXFLAGS) -I$(SRC) protocol_test.cpp $(SRC)/IotProtocol.cpp -o $@
 
 $(PUBSUB)/src/PubSubClient.cpp:
-	git clone --depth 1 https://github.com/knolleary/pubsubclient.git $(PUBSUB)
+	git clone --depth 1 --branch v2.8 https://github.com/knolleary/pubsubclient.git $(PUBSUB)
+	test "$$(git -C $(PUBSUB) rev-parse HEAD)" = "$(PUBSUB_REV)"
+
+# Проверяем также ранее загруженную зависимость и переданный извне PUBSUB.
+verify-pubsub: $(PUBSUB)/src/PubSubClient.cpp
+	cd "$(PUBSUB)/src" && sha256sum -c "$(abspath pubsub.sha256)"
+
+$(BUILD)/pubsub.o $(BUILD)/pubsub8266.o $(BUILD)/pubsub-sim.o: | verify-pubsub
 
 EXAMPLES := Basic Portal Thermostat DeepSleep
 

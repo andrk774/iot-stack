@@ -1,7 +1,7 @@
 {
   "name": "IotDevice",
   "version": "0.4.0",
-  "description": "SDK for connecting ESP32 to the self-hosted IoT Stack: provisioning, config portal, MQTT over TLS, typed properties",
+  "description": "SDK for connecting ESP32 and ESP8266 to the self-hosted IoT Stack: provisioning, config portal, MQTT over TLS, typed properties",
   "keywords": "iot, mqtt, esp32, provisioning, homie",
   "frameworks": "arduino",
   "platforms": [
@@ -12,7 +12,7 @@
     {
       "owner": "knolleary",
       "name": "PubSubClient",
-      "version": "^2.8"
+      "version": "2.8.0"
     }
   ],
   "export": {

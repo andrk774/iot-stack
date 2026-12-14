@@ -1,0 +1,51 @@
+name: IoT release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  stack:
+    # NumPy 2.2.6 ships Linux wheels for Python 3.10–3.13.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_USER: iot
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+      timescale:
+        image: timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+        env:
+          POSTGRES_USER: iot
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5433:5432']
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.22.3'
+      - name: Install from lock files
+        run: |
+          for dir in backend ingest scenarios bridges shared sdk/node; do
+            (cd "$dir" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --only-binary=:all: paho-mqtt==2.1.0 opencv-python-headless==4.12.0.88 numpy==2.2.6
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - run: bash devtools/test-all.sh
+        env:
+          PG_TEST_URL: postgres://iot@127.0.0.1:5432/postgres
+          PG_TS_URL: postgres://iot@127.0.0.1:5433/postgres
+      - run: bash devtools/release-smoke.sh
+  distribution:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: andrk774/IotDevice
+          ref: main
+          path: standalone
+      - run: bash devtools/check-sdk.sh standalone

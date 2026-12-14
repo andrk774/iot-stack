@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { platformMqtt } from './mqtt-ready.js';
 import mqttLib from 'mqtt';
 import crypto from 'node:crypto';
 import { loadConfig } from './config.js';
@@ -49,19 +50,16 @@ const mqttClient = mqttLib.connect(config.mqttUrl, {
   username: 'backend',
   password: config.serviceUsers.backend,
   clientId: `backend-${crypto.randomBytes(4).toString('hex')}`,
+  manualConnect: true,
+  resubscribe: false,
+  // При перезапуске backend брокер может ещё восстанавливать соединение с HTTP-хуком.
+  reconnectOnConnackError: true,
   reconnectPeriod: 3000,
   connectTimeout: 10_000,
 });
 const yandexNotifier = new YandexNotifier({ db, skillId: config.yandex.skillId, token: config.yandex.skillToken, clientId: config.yandex.clientId });
 
-mqttClient.on('connect', async () => {
-  console.log('mqtt connected');
-  if (yandexNotifier.enabled) {
-    await mqttClient.subscribeAsync('$share/yandex/dev/+/+', { qos: 0 }).catch((e) => console.error('subscribe failed', e.message));
-  }
-  // статусы OTA от устройств; $share — при нескольких репликах сообщение получит одна
-  await mqttClient.subscribeAsync('$share/backend/dev/+/$ota', { qos: 1 }).catch((e) => console.error('subscribe failed', e.message));
-});
+const mqtt = platformMqtt(mqttClient, yandexNotifier.enabled);
 mqttClient.on('message', (topic, payload) => {
   const parts = topic.split('/');
   if (parts.length === 3 && parts[0] === 'dev' && parts[2] === '$ota') {
@@ -71,11 +69,6 @@ mqttClient.on('message', (topic, payload) => {
   }
 });
 mqttClient.on('error', (e) => console.error('mqtt error', e.message));
-
-const mqtt = {
-  get connected() { return mqttClient.connected; },
-  publish: (topic, payload, opts) => mqttClient.publishAsync(topic, payload, opts),
-};
 
 const emqx = createEmqxAdmin({ url: config.emqxApiUrl, key: config.emqxApiKey, secret: config.emqxApiSecret });
 if (!emqx.enabled) console.warn('EMQX_API_KEY/EMQX_API_SECRET не заданы: отзыв доступа не разрывает открытые MQTT-сессии');
@@ -148,7 +141,10 @@ const publicServer = createServer(api, { onResponse: (status) => mRequests.inc({
 const internalServer = createServer(internalRoutes({ db, config }), { bodyLimit: 8 * 1024 });
 
 publicServer.listen(config.publicPort, '0.0.0.0', () => console.log(`api on :${config.publicPort}`));
-internalServer.listen(config.internalPort, '0.0.0.0', () => console.log(`internal hooks on :${config.internalPort}`));
+internalServer.listen(config.internalPort, '0.0.0.0', () => {
+  console.log(`internal hooks on :${config.internalPort}`);
+  mqttClient.connect();
+});
 
 async function shutdown(sig) {
   console.log(`${sig} received, shutting down`);
