@@ -1,6 +1,6 @@
 // Service worker панели: работа без сети (последняя загруженная версия) и push-уведомления.
 // Стратегия «сначала сеть»: свежие файлы панели, а без связи — из кеша. API не кешируется.
-const CACHE = 'iot-panel-35e42551b7';
+const CACHE = 'iot-panel-1275fcb7dd';
 // все файлы панели и версия кеша: node web/dev/update-sw.js (сверяет web/test/pwa.test.js)
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png',
@@ -8,11 +8,14 @@ const SHELL = [
   '/assets/api.js',
   '/assets/app.js',
   '/assets/chart.js',
+  '/assets/device-health.js',
   '/assets/dom.js',
   '/assets/format.js',
   '/assets/mqtt-client.js',
   '/assets/mqtt-codec.js',
   '/assets/qr.js',
+  '/assets/scenario-local.js',
+  '/assets/scenario-preview.js',
   '/assets/store.js',
   '/assets/styles.css',
   '/assets/views/alice.js',

@@ -153,13 +153,13 @@ export function renderBridges(root) {
         return;
       }
       mount(list, ...bridges.map((b) => h('div', { class: 'list-row' },
-        stateBadge(b.state === 'new' ? 'new' : b.state),
+        stateBadge(b),
         h('div', null,
           h('span', { class: 'title' }, b.name),
           h('div', { class: 'list-sub' },
             sharedMode() ? `${homeLabel(b.owner_id)} · ` : '',
             `${TYPES[b.type]?.label || b.type}, устройств: ${b.device_count}, `,
-            b.last_seen ? `на связи ${relativeTime(b.last_seen)}` : 'ещё не подключался'),
+            b.last_seen ? `последние данные ${relativeTime(b.last_seen)}` : 'ещё не подключался'),
           h('div', { class: 'list-sub' }, h('code', null, b.id))),
         h('div', { class: 'row-actions', style: { marginTop: 0 } },
           h('button', { class: 'btn btn-small', type: 'button', onclick: () => editDialog(b, load) }, 'Настроить'),
@@ -183,7 +183,9 @@ export function renderBridges(root) {
       h('button', { class: 'btn btn-primary', type: 'button', onclick: () => editDialog(null, load) }, 'Добавить мост')),
     host);
   load();
-  return () => {};
+  const timer = setInterval(load, 30000);
+  const unsubscribe = store.subscribe(ev => { if (ev === 'live') load(); });
+  return () => { clearInterval(timer); unsubscribe(); };
 }
 
 export { STATE_LABELS };
