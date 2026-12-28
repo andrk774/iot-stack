@@ -706,3 +706,6 @@ zigbee2mqtt и ESPHome, MQTT-кодек панели, Node- и Python-SDK с п�
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
+
+
+Локальные изменения и границы проверки: [APK insights](docs/APK-INSIGHTS.md).

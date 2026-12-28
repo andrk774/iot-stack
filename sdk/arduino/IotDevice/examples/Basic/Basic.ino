@@ -46,6 +46,8 @@ void setup() {
 
 void loop() {
   device.loop();
+  // Send '?' from a serial monitor to inspect connection confidence without changing outputs.
+  if (Serial.available() && Serial.read() == '?') device.printDiagnostics(Serial);
 
 #if defined(ESP32)
   static uint32_t last = 0;

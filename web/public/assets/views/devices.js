@@ -1,12 +1,18 @@
 import { h, mount, modal, field, copyText, toast } from '../dom.js';
 import { post, put, del } from '../api.js';
 import { store } from '../store.js';
+import { deviceHealth } from '../device-health.js';
 import { homeLabel, homeSelect, sharedMode, ROLE_LABELS } from '../access.js';
 import {
   deviceProps, coerce, formatValue, relativeTime, STATE_LABELS, stateTone, errorMessage,
 } from '../format.js';
 
 export function stateBadge(state) {
+  if (state && typeof state === 'object') {
+    const health = deviceHealth(state, store.liveStatus);
+    return h('span', { class: `state state-${health.tone}`, title: health.detail, 'aria-label': `${health.label}. ${health.detail}` },
+      h('span', { class: 'state-dot', 'aria-hidden': 'true' }), health.label);
+  }
   return h('span', { class: `state state-${stateTone(state)}` },
     h('span', { class: 'state-dot', 'aria-hidden': 'true' }), STATE_LABELS[state] || state || '—');
 }
@@ -28,7 +34,7 @@ function row(device) {
   return h('a', { class: 'device-row', href: `#/devices/${device.id}`, dataset: { id: device.id } },
     h('div', { class: 'device-row-head' },
       h('span', { class: 'device-name' }, device.name),
-      stateBadge(device.state),
+      stateBadge(device),
       h('span', { class: 'device-seen' }, relativeTime(device.last_seen))),
     h('div', { class: 'device-row-values' },
       ...readouts(device, 4),
@@ -159,7 +165,7 @@ export function renderDevices(root) {
   draw();
 
   const unsub = store.subscribe((ev, p) => {
-    if (ev === 'devices' || ev === 'rooms') draw();
+    if (ev === 'devices' || ev === 'rooms' || ev === 'live') draw();
     if (ev === 'device') {
       const old = list.querySelector(`[data-id="${p.id}"]`);
       const d = store.devices.get(p.id);

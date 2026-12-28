@@ -244,7 +244,7 @@ export function renderDevice(root, { id }) {
       h('a', { class: 'back', href: '#/devices' }, 'Устройства'),
       h('h1', null, device.name),
       h('div', { class: 'meta-line' },
-        stateBadge(device.state),
+        stateBadge(device),
         h('span', null, `обновлено ${relativeTime(device.last_seen)}`),
         device.meta?.fw ? h('span', null, `прошивка ${device.meta.fw}`) : null,
         device.bridge_id ? h('a', { href: '#/bridges' }, 'через мост') : null,
@@ -336,6 +336,7 @@ export function renderDevice(root, { id }) {
   drawFacts();
 
   const unsub = store.subscribe((ev, p) => {
+    if (ev === 'live') { drawHead(); return; }
     if (ev === 'dashboard') { drawTiles(); return; }
     if ((ev === 'device' && p.id === id) || ev === 'devices') {
       device = store.devices.get(id);
@@ -352,5 +353,6 @@ export function renderDevice(root, { id }) {
       }
     }
   });
-  return unsub;
+  const freshnessTick = setInterval(drawHead, 30000);
+  return () => { unsub(); clearInterval(freshnessTick); };
 }

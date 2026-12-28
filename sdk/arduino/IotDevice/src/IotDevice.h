@@ -151,6 +151,8 @@ class IotDevice {
   const String& deviceId() const { return _deviceId; }
   const std::vector<String>& configErrors() const { return _configErrors; }
   static const char* stateName(State s);
+  // Read-only USB/serial diagnostics: no credentials, configuration values or commands.
+  void printDiagnostics(Stream& output) const;
 
  private:
   friend class IotProperty;

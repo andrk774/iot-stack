@@ -5,6 +5,8 @@ import { store } from '../store.js';
 import { deviceProps, errorMessage } from '../format.js';
 import { tile } from './device.js';
 import { can } from '../access.js';
+import { deviceHealth } from '../device-health.js';
+import { scenarioLocal } from '../scenario-local.js';
 
 function addTileDialog() {
   const devices = [...store.devices.values()].filter((d) => deviceProps(d).length).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
@@ -40,10 +42,11 @@ export function renderHome(root) {
 
   const drawSummary = () => {
     const all = [...store.devices.values()].filter((d) => d.provisioned);
-    const bad = all.filter((d) => d.state === 'lost' || d.state === 'alert');
+    const health = d => deviceHealth(d,store.liveStatus).code;
+    const bad = all.filter(d => ['offline','unhealthy','stale','unknown'].includes(health(d)));
     mount(summary,
-      h('span', { class: 'summary-item' }, h('strong', null, String(all.filter((d) => d.state === 'ready').length)), ' в сети'),
-      h('span', { class: `summary-item${bad.length ? ' is-bad' : ''}` }, h('strong', null, String(bad.length)), ' без связи или в тревоге'),
+      h('span', { class: 'summary-item' }, h('strong', null, String(all.filter(d => health(d) === 'online').length)), ' в сети'),
+      h('span', { class: `summary-item${bad.length ? ' is-bad' : ''}` }, h('strong', null, String(bad.length)), ' без свежего подтверждения или в тревоге'),
       ...bad.slice(0, 5).map((d) => h('a', { class: 'summary-link', href: `#/devices/${d.id}` }, d.name)));
   };
 
@@ -85,7 +88,8 @@ export function renderHome(root) {
   const loadQuick = async () => {
     try {
       const { scenarios } = await get('/api/scenarios');
-      const manual = scenarios.filter((s) => s.trigger.type === 'manual' && s.enabled && can(s, 'control'));
+      const favorites = scenarioLocal(localStorage,store.me?.id).favorites();
+      const manual = scenarios.filter((s) => s.trigger.type === 'manual' && s.enabled && can(s, 'control') && (!favorites.length || favorites.includes(s.id)));
       mount(quick, manual.length ? h('section', { class: 'panel' },
         h('h2', null, 'Быстрые сценарии'),
         h('div', { class: 'row-actions', style: { marginTop: 0 } }, ...manual.map((s) => actionButton(s.name, async () => {
@@ -103,6 +107,7 @@ export function renderHome(root) {
   loadQuick();
 
   const unsub = store.subscribe((ev, p) => {
+    if (ev === 'live') { drawSummary(); return; }
     if (ev === 'dashboard' || ev === 'devices') { drawTiles(); drawSummary(); return; }
     if (ev === 'device') {
       drawSummary();
@@ -116,5 +121,6 @@ export function renderHome(root) {
       }
     }
   });
-  return unsub;
+  const timer = setInterval(drawSummary,30000);
+  return () => { clearInterval(timer); unsub(); };
 }

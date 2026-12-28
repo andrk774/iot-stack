@@ -83,6 +83,11 @@ static void testInvalidProperties() {
   sim.wifiUp = true;
   run(dev);
   CHECK(dev.online());
+  LogCapture health;
+  dev.printDiagnostics(health);
+  CHECK(health.has("[iot-health] state=online"));
+  CHECK(health.has("online=1") && health.has("config_errors=2"));
+  CHECK(!health.has("mqtt-pass") && !health.has("password1"));
   const SimPublish* meta = sim.last(T + "$meta");
   CHECK(meta && contains(meta->payload, "\"t\":{\"type\":\"float\""));
   CHECK(meta && !contains(meta->payload, "Temp") && !contains(meta->payload, "integer"));

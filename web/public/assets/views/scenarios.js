@@ -1,4 +1,6 @@
-import { h, mount, toast, actionButton, field } from '../dom.js';
+import { h, mount, toast, actionButton, field, modal } from '../dom.js';
+import { previewActions } from '../scenario-preview.js';
+import { scenarioLocal } from '../scenario-local.js';
 import { get, post, put, del } from '../api.js';
 import { store } from '../store.js';
 import { can, homeLabel, homeSelect, sharedMode } from '../access.js';
@@ -68,6 +70,8 @@ export function renderScenarios(root) {
           } catch (e) { toast(errorMessage(e), 'error'); toggle.disabled = false; }
         });
         const editable = can(s, 'admin');
+        const prefs = scenarioLocal(localStorage, store.me?.id);
+        const favorite = prefs.favorites().includes(s.id);
         return h('div', { class: 'list-row' },
           editable ? toggle : h('span', { class: `state ${s.enabled ? 'state-ok' : ''}` }, h('span', { class: 'state-dot', 'aria-hidden': 'true' }), s.enabled ? 'вкл' : 'выкл'),
           h('div', null,
@@ -76,6 +80,7 @@ export function renderScenarios(root) {
             h('div', { class: 'list-sub' }, describeTrigger(s.trigger),
               s.last_run_at ? ` · запускался ${relativeTime(s.last_run_at)}` : ''),
             s.last_error ? h('div', { class: 'list-error' }, s.last_error) : null),
+          s.trigger.type === 'manual' && can(s, 'control') ? h('button', { class:'btn btn-small', type:'button', 'aria-label':'Быстрый сценарий', 'aria-pressed':String(favorite), onclick:() => { try { prefs.toggle(s.id); load(); } catch(e) { toast(e.message,'error'); } } }, favorite ? '★' : '☆') : null,
           (s.trigger.type === 'manual' || s.enabled) && can(s, 'control')
             ? actionButton('Запустить', async () => {
               try { await post(`/api/scenarios/${s.id}/run`); toast(`«${s.name}» запущен`); } catch (e) { toast(errorMessage(e), 'error'); }
@@ -205,6 +210,7 @@ function comparisonRow(c, rerender, { allowChanged }) {
 
 export function renderScenarioEditor(root, { id }) {
   const isNew = id === 'new';
+  const drafts = scenarioLocal(sessionStorage, store.me?.id);
   editorHome = store.me?.id || null;
   const homeSel = isNew ? homeSelect('admin') : null;
   if (homeSel) {
@@ -413,10 +419,13 @@ export function renderScenarioEditor(root, { id }) {
 
   const save = async () => {
     error.textContent = '';
+    const preview = previewActions(s.actions, store.devices);
+    if (preview.errors.length) { error.textContent = preview.errors.join('. '); return; }
     s.name = nameInput.value.trim();
     s.cooldown_sec = Number(cooldown.value) || 0;
     try {
       const saved = isNew ? await post('/api/scenarios', { ...s, ...(homeSel ? { home: editorHome } : {}) }) : await put(`/api/scenarios/${id}`, s);
+      try { drafts.clearDraft(id); } catch { /* storage may be unavailable */ }
       toast('Сценарий сохранён');
       location.hash = `#/scenarios/${saved.id}`;
       if (!isNew) { s = saved; drawAll(); }
@@ -434,6 +443,16 @@ export function renderScenarioEditor(root, { id }) {
     const editable = isNew || can(s, 'admin');
     readOnlyNote.hidden = editable;
     mount(buttons,
+      h('button', { class: 'btn', type: 'button', onclick: () => {
+        const result = previewActions(s.actions, store.devices);
+        modal('Проверка сценария', h('div', { class: 'stack' },
+          h('p', null, describeTrigger(s.trigger)),
+          ...result.lines.map(line => h('p', null, line)),
+          ...result.errors.map(line => h('p', { class: 'form-error' }, line)),
+          h('p', { class: 'muted' }, 'Предпросмотр не запускает устройства. Права и значения повторно проверяет сервер.')));
+      } }, 'Предпросмотр'),
+      editable ? h('button', {class:'btn',type:'button',onclick:()=>{try { drafts.saveDraft(id,{...s,name:nameInput.value,cooldown_sec:Number(cooldown.value)||0,owner_id:editorHome}); toast('Черновик сохранён в этой вкладке'); drawButtons(); } catch { toast('Не удалось сохранить черновик','error'); }}},'Сохранить черновик') : null,
+      editable && drafts.draft(id) ? h('button',{class:'btn',type:'button',onclick:()=>{const d=drafts.draft(id);if(!d)return;if(d.owner_id!==editorHome){toast('Черновик относится к другому дому','error');return;}s={...s,...d};drawAll();toast('Черновик восстановлен, устройства не запускались');}},'Восстановить черновик') : null,
       editable ? actionButton('Сохранить сценарий', save, 'btn btn-primary') : null,
       isNew || !can(s, 'control') ? null : actionButton('Запустить сейчас', async () => {
         try { await post(`/api/scenarios/${id}/run`); toast('Запущено'); } catch (e) { toast(errorMessage(e), 'error'); }

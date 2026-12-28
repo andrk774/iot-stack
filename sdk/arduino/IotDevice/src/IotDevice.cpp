@@ -529,6 +529,14 @@ const char* IotDevice::stateName(State s) {
   }
 }
 
+void IotDevice::printDiagnostics(Stream& output) const {
+  char summary[160];
+  snprintf(summary, sizeof(summary), "[iot-health] state=%s age_ms=%lu online=%d pending=%d config_errors=%u",
+    stateName(_state), static_cast<unsigned long>(millis() - _stateSince),
+    online() ? 1 : 0, pending() ? 1 : 0, static_cast<unsigned>(_configErrors.size()));
+  output.println(summary);
+}
+
 void IotDevice::setState(State s) {
   if (s == _state) return;
   _state = s;
